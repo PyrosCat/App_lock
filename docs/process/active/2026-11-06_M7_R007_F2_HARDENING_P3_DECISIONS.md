@@ -2,14 +2,16 @@
 
 **Date:** 2026-11-06
 
-**Status:** Adopted by the lead between 2026-10-26 and 2026-10-29. The F2 hardening entry of `M7_PLAN.md` summarizes
-these decisions. This document holds their full texts and is authoritative over that summary.
+**Status:** The lead adopted the decisions of sections 2 to 8 between 2026-10-26 and 2026-10-29, and those of
+sections 9 to 12 between 2026-11-12 and 2026-12-04. The F2 hardening entry of `M7_PLAN.md` summarizes the decisions
+up to section 9. This document holds their full texts and is authoritative over that summary.
 
-**Scope:** The six decisions that `2026-10-10_R007_F2_HARDENING_P3_DECISION_PROPOSAL.md` (the proposal) asks for, and
-the lead's additions for the transition from 1.0.0 to 2.0.0. The test plan is
-`2026-09-23_R007_F2_HARDENING_TEST_PLAN.md`, and the options document is `2026-09-22_R007_F2_HARDENING_OPTIONS.md`. In
-this document, D1 to D6 name these decisions, not the decisions D0 to D6 that `M7_PLAN.md` flags for review. Statements
-about the code describe the code at commit `26ffe09`.
+**Scope:** The six decisions that `2026-10-10_R007_F2_HARDENING_P3_DECISION_PROPOSAL.md` (the proposal) asks for, the
+lead's additions for the transition from 1.0.0 to 2.0.0, and the lead's later decisions on the step 2 designs, residual
+R-007/11, and the D3 comparison in the protocol models. The test plan is `2026-09-23_R007_F2_HARDENING_TEST_PLAN.md`,
+and the options document is `2026-09-22_R007_F2_HARDENING_OPTIONS.md`. In this document, D1 to D6 name the six
+decisions of the proposal, not the decisions D0 to D6 that `M7_PLAN.md` flags for review. Statements about the code
+describe the code at commit `26ffe09`.
 
 **Labels:** Option A, B2, and B3 come from the options document. C2 comes from the test plan, and the proposal calls it
 count-first C2. The test plan also defines the constraints I1 to I9, cases such as X04, and the residuals R-007/n. P0 to
@@ -18,9 +20,9 @@ the P3 criteria. The invariants are those of section 2 of `M7_PLAN.md`, and F6 i
 
 ## 1. State of the work
 
-- **Adopted:** the decisions in sections 2 to 8.
-- **Undecided:** the disposition of residual R-007/4 (section 4.2), and the selection of an admission mechanism, which
-  D6 leaves to phase P5.
+- **Adopted:** the decisions in sections 2 to 12.
+- **Undecided:** the disposition of residual R-007/4 (section 4.2), the classification of the finding in point 4 of
+  section 11, and the selection of an admission mechanism, which D6 leaves to phase P5.
 - **Not implemented:** the code has none of these rules yet.
 - **Not verified:**
   - the transition table and JVM model of count-first C2, and the design and JVM model of Option A (D6);
@@ -962,9 +964,8 @@ demonstrated protocol limit.":
 ## 9. Adoption of the step 2 designs (2026-11-12)
 
 The lead adopted sections 1 to 4 of `2026-11-09_M7_R007_F2_HARDENING_P3_STEP2_DESIGNS.md` (the step 2 designs) on
-2026-11-12. This section records the adoption and the refinements of earlier clauses that it includes. The text of
-sections 2 to 8 stays unchanged. The step 2 designs hold the detailed contracts, and the test plan holds the cases and
-the residual rows.
+2026-11-12. This section records the adoption and the refinements of earlier clauses that it includes. The step 2
+designs hold the detailed contracts, and the test plan holds the cases and the residual rows.
 
 **1. Scope.** The adoption approves the designs of C1 with B1 (section 1 of the step 2 designs), the shared D2 protocol
 (section 2), count-first C2 (section 3), and Option A (section 4). It authorizes the JVM models of C2 and Option A,
@@ -1013,3 +1014,90 @@ C1 alone.
 The adoption accepts these specified departures only. It does not show compliance with the unrestricted matched-times
 comparison of D3. The models keep measuring both departures and report each one separately. Contract: section 2.3 of
 the step 2 designs, and cases DA13, DA14a, and DA14b of the test plan.
+
+## 10. Extensions of R-007/11 (2026-11-19)
+
+The lead made these decisions on 2026-11-19. They widen residual R-007/11 (section 9, point 4), which covers a storage
+call that has not returned and confirmation or release retries that have not succeeded.
+
+**1. B1 READ chain.**
+- R-007/11 includes a pending record read and an unfinished B1 READ chain, including retry delays.
+- Additional verifier entries caused by earlier recovery are reported separately.
+- Each entry comes from an admission in trusted readiness and has its own confirmed reservation. Stored consumption and
+  deadlines remain enforced.
+- Contract: section 2.3 of the step 2 designs, and cases R1.2 and R1.4 of the test plan.
+
+**2. Provider checks.** R-007/11 covers a restart that lets a compatibility or credential check complete successfully
+before the matched process recovers, provided:
+- Both runs have the same underlying format, policy, credentials, and fault schedule.
+- The restarted process actually establishes Compatible and Configured before admission.
+- Every extra PIN check has its own confirmed reservation and obeys stored consumption and deadlines.
+
+The extension permits extra verifier entries only. It authorizes no capacity restoration, no deadline shortening, and
+no bypass of the Blocked, Invalid, or SetupRequired states. The extension covers these provider checks only, not every
+Unavailable state. Supplied classifications establish only how C1 handles those inputs, not how a provider recovers
+(section 1.3 of the step 2 designs). In a model, a new process starts with both inputs Pending, so only a completed
+check, never a default input value, counts as a recovery from CannotComplete. Contract: section 2.3 of the step 2
+designs, and case R1.5 of the test plan.
+
+## 11. D3 comparison in the protocol models (2026-11-21)
+
+The lead made the decisions of points 1 and 2 on 2026-11-21, of point 3 on 2026-11-25, 2026-11-29, and 2026-12-03,
+of point 4 on 2026-11-29, and of point 5 on 2026-12-04. Points 1 to 3 and 5 set how the protocol models measure the D3
+check of section 3.4 of the step 2 designs, and point 4 records a finding of those models. They change no design and no
+residual.
+
+**1. Measures without a value.** A capacity or a lock time has no value when a process on either side enforces no
+count or lock end, because readiness denies for another reason.
+- A missing measure at the moment of the comparison or at a restart makes the verdict Unmeasured.
+- A missing measure after an earlier step stays visible in the report, but it does not decide the verdict on its own.
+  At that step, the process without a value admits nothing, the extra verifier entries of each restart still count,
+  and the models measure the capacity and the lock time again at the moment of the comparison.
+- A measured failure takes precedence over Unmeasured.
+
+**2. Extra resets.** An extra reset is the reset of an accepted correct PIN that the run with restarts holds and that
+the matched run does not hold for the same request. It explains only the differences that it causes:
+- the count and the active lock that it cleared;
+- the later differences of the lockout ladder that the cleared count causes, such as a lock that the matched run
+  starts and the run with restarts does not.
+
+An extra reset explains nothing after a later reset or idle state that both runs hold (point 3). Every other difference
+must stay within what the adopted residuals of the restarts permit. The models bound the ladder differences. They carry
+the cleared count forward through each later debit of the run with restarts, up to the cap. A debit is a reservation
+that the run installed, whatever its write returned. Each debit gets the lock duration of its carried count, from the
+admission of its PIN.
+
+**3. Restarts before a reset or an idle state that both runs hold.** A later reset that both runs hold for the same
+request clears both runs. So does a later idle state that both runs hold after a step: both processes are idle with the
+same record. A process is idle when it is Ready, its record in memory is the record in storage and the last record that
+it read or that storage acknowledged, and it has no queued write and no unsettled PIN operation. After such a reset or
+idle state, what the earlier restarts restored and removed explains no capacity and no lock time, and the residuals of
+those restarts permit no later verifier entry. A verifier entry that was extra before that reset or idle state stays
+extra. What each of those restarts caused at its own restart must still stay within what its adopted residuals permit.
+
+**4. Unresolved finding: an earlier check after a lost reset write.** Under C2, a correct PIN leaves a reset write
+pending, and a restart can lose that write. The reservation write of the next request then does not wait behind the
+reset write, so the process after the restart can begin that check before the matched process has completed its reset
+write. Until the matched check begins, the run with the restart has one more verifier entry at matched times. No adopted
+residual covers that entry, and R-007/11 is not extended to it. The models report the departure as a failed D3
+comparison, and its classification is unresolved.
+
+**5. A storage blockage ends when the record becomes invalid.** Under R-007/11, a restart ends a storage blockage that
+continues in the matched process. When a PIN operation causes that blockage, the blockage ends in the matched process
+when the record becomes invalid during the operation, because section 2.5 of the step 2 designs then suppresses the
+operation. This holds even while an earlier row of section 1.4 of the step 2 designs matches before row 11 or a write
+of the operation is still running. A D1 replacement that later confirms the debit and settles the operation does not
+move that end. The blockage covers no verifier entry whose request comes after that moment.
+
+## 12. Clarification of the step 2 designs (2026-12-04)
+
+The lead made this decision on 2026-12-04. It clarifies when the expiry write of D5 point 5 still applies, and it
+changes section 1.8 of the step 2 designs.
+
+- The expiry write stops applying when the record becomes invalid. This holds even while an earlier row of section 1.4
+  of the step 2 designs matches before row 11 and no D1 replacement has begun.
+- The ordered writer drops such a write that has not started, and the recovery scheduler does not retry it.
+- Such a write that is running can finish. Its completion is no longer current: it changes neither the record in memory
+  nor readiness, and the record stays invalid until its replacement is confirmed (D5 point 8).
+
+Contract: section 1.8 of the step 2 designs.

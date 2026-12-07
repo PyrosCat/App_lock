@@ -160,7 +160,8 @@ doubled for each further count, up to 30 min at count 11. Storage adapters and s
 
 ### 1.6 Startup, B1 retries, and boot-ID retries
 
-**Startup.** Construction does no storage I/O, and the lockout-record and boot-ID inputs start Pending. Readiness
+**Startup.** Construction does no storage I/O, so the compatibility, credential, lockout-record, and boot-ID inputs
+start Pending in every process. Each input changes only when its check or read reports a result. Readiness
 follows section 1.4 from the start. The startup record read runs on the `lockout-io` writer. The first boot-ID read runs
 on the platform I/O worker at the same time. Neither runs on the UI thread or under the coordination lock. The
 main-thread read time and the ANR risk of R1.4 therefore end (PREDICTED).
@@ -183,6 +184,8 @@ main-thread read time and the ANR risk of R1.4 therefore end (PREDICTED).
   CannotComplete. This replaces the four conditions of section 2 of the B1 spec.
 - The open interval of section 1 of the B1 spec does not occur. Under a persistent read fault, each restart gives 0
   verified guesses instead of 5 (R1.2e, PREDICTED).
+- A restart ends the READ chain, and the restarted process can recover before the next retry. Residual R-007/11
+  covers this departure from D3 (section 2.3).
 - No failure or reset write is admitted before a read completes, so none waits behind a held read (R1.4c). The initial
   lockout write of PIN setup can wait behind it.
 - The delays and the read rate of section 4 of the B1 spec stay (X05).
@@ -231,7 +234,7 @@ payload (D5 point 3, constraint I8).
     and then builds a new payload with a new anchor.
   - The reservation of an operation that section 2.5 suppressed (sections 3 and 4): the next process keeps its consumed
     count and its deadline. The check of that operation never resumes.
-- A process death after the write reached storage leaves the replacement, also when the acknowledgement was lost. The
+- A process death after the write reached storage leaves the replacement, even when the acknowledgement was lost. The
   next process reads it as Valid and keeps count 11 and its original deadline (section 4.1 of the decision record).
 - The lost pending replacement departs from D3. The test plan records it as the proposed residual R-007/13 (section
   2.3). Keeping the pending replacement across a restart would require a protocol change.
@@ -242,9 +245,13 @@ payload (D5 point 3, constraint I8).
 - The remaining time follows rules a to d of D5 point 4, with the earlier-boot proof. The screen shows that remaining
   time (D5 point 2). The 30 min cap in `remainingOf` becomes d (D5 point 10).
 - Enforcement never reads `lockout_until`, and the wall clock never decides or shortens a lock (D5 point 2).
-- Lockout logic schedules a check at the computed end and handles it as D5 point 5 states, also when the end moves.
+- Lockout logic schedules a check at the computed end and handles it as D5 point 5 states, even when the end moves.
 - An observed expiry clears the deadline in memory and submits the expiry write of D5 point 5 through the ordered
-  writer. Authentication does not wait for it. Section 2 gives the retry rules of a failed expiry write.
+  writer. Authentication does not wait for it. Section 2 gives the retry rules of a failed expiry write. An expiry
+  write no longer applies once the record becomes invalid, because the record whose lock it clears is invalid. This
+  holds even while an earlier row of section 1.4 matches before row 11 and the replacement of section 1.7 has not
+  begun. The ordered writer drops such a write that has not started, and the WRITE chain does not retry it. The
+  completion of such a write that is running is no longer current (section 2.5).
 - Each count-changing write carries the complete record of D5 point 3. Sections 3 and 4 define the time anchor of each
   admission design.
 
@@ -296,7 +303,7 @@ is accepted on these cases:
 | Contract | Cases |
 |---|---|
 | Trust, record checks, and count cap | X14, and the D5 point 11 cases on trust, startup order, and records |
-| Startup and B1 retries | R1.1 to R1.4, X05, X06 |
+| Startup and B1 retries | R1.1 to R1.5, X05, X06 |
 | Readiness from supplied inputs | X18 (credentials and setup), X20 (compatibility) |
 | Replacement | X17 |
 | Screens | X19 |
@@ -338,6 +345,7 @@ Authentication coordination decides each admission in one step under the common 
 - A PIN operation is admitted when readiness is Ready and no PIN operation is unsettled. This is the recommended
   initial model of D2 refinement 3.
 - A fingerprint prompt is admitted under the same two conditions.
+- A fingerprint prompt is never admitted for current-PIN confirmation, because a PIN change requires the current PIN.
 - The admission of a PIN operation invalidates a pending fingerprint operation.
 - Every other request is denied.
 
@@ -366,10 +374,21 @@ has its own confirmed reservation. This guarantee does not apply to C1 alone. Th
 on 2026-11-12, and the test plan records them as residuals:
 
 - **R-007/11, storage blockage.** A storage call has not returned, or confirmation or release retries have not
-  succeeded. The restart departs from the matched-times comparison of D3. Where only memory held a C2 debit (section
-  3.3) and storage does not hold its reservation, the restart also returns that attempt capacity and removes that
-  lock. D3 prohibits both, and the departure accepts both. No PIN check ever started for such a debit. Case DA13 holds
-  the schedules.
+  succeeded. This includes a pending record read and an unfinished B1 READ chain with its retry delays (section 1.6,
+  lead decision of 2026-11-19). The restart departs from the matched-times comparison of D3. When a restart ends the
+  READ chain, the new process reads the record at once and can admit a check before the next retry of the earlier
+  process. The verifier entries of this earlier recovery are reported separately. Each of them comes from an admission
+  in Ready and has its own confirmed reservation. The stored count and the D5 deadlines stay enforced. Where only memory
+  held a C2 debit (section 3.3) and storage does not hold its reservation, the restart also returns that attempt
+  capacity and removes that lock. D3 prohibits both, and the departure accepts both. No PIN check ever started for such
+  a debit. Cases DA13, R1.2, and R1.4 specify the schedules.
+  - **Provider checks (lead decision of 2026-11-19).** R-007/11 also covers a restart after a compatibility check or a
+    credential classification reported CannotComplete (rows 3 and 7 of section 1.4), when the check of the restarted
+    process succeeds before the matched process recovers. It applies only when both runs have the same underlying
+    format, policy, credentials, and fault schedule, and the restarted process establishes Compatible and Configured
+    with its own checks before admission. Each extra PIN check has its own confirmed reservation and obeys the stored
+    count and deadlines. This extension permits extra verifier entries only: no restored capacity, no shorter deadline,
+    and no admission in CompatibilityBlocked, CredentialInvalid, or SetupRequired. Case R1.5 specifies the schedules.
 - **R-007/12, unfinished check.** A PIN check has not returned, and no storage call is blocked. The restarted process
   can reserve and start another check, so its run has one more verifier entry at matched times. Both checks have their
   own confirmed reservations, and storage keeps both attempts consumed. Cases DA14a and DA14b hold the schedules.
@@ -515,7 +534,7 @@ Limits:
 - A reservation write that is not acknowledged costs one count without a check. Until storage acknowledges that
   debit, only memory enforces it (section 3.3). A restart can then return the count and remove the lock, which is part
   of residual R-007/11.
-- An interrupted operation costs one count, also when its PIN was correct (the availability cost of D2).
+- An interrupted operation costs one count, even when its PIN was correct (the availability cost of D2).
 - A restart after an accepted PIN success whose reset did not persist stays residual R-007/4.
 
 ### 3.2 Transition table
@@ -727,7 +746,7 @@ memory.
 - **An acknowledged replacement** under section 1.7, because that record holds the cap and no reservation.
 
 **Stall and expiry.** The rule of section 3.3 applies. A confirmed reservation permits its check while the operation is
-active, also when the deadline of its consumed record would already have ended.
+active, even when the deadline of its consumed record would already have ended.
 
 ### 4.5 Release of an unchecked reservation
 
@@ -747,7 +766,7 @@ decision of 2026-11-11). After a restart that proof is lost, so the recovery of 
   show.
 - **Process death.** A death before the release commits leaves the stored record as it was. A stored reservation is
   then unfinished, and the recovery of section 4.4 consumes it. A committed release stays released after a restart,
-  also when its acknowledgement was lost.
+  even when its acknowledgement was lost.
 
 ### 4.6 A's rules for the items of D6 point 5
 
@@ -818,7 +837,7 @@ SRS. It informs the selection and authorizes no persistence.
 
 - **Outcome information available.** A running process knows each accepted wrong result at row 9. The stored record
   shows one reservation that is in progress or unfinished.
-- **Outcome information lost.** A restart loses the outcome of an unfinished reservation, also when the check had
+- **Outcome information lost.** A restart loses the outcome of an unfinished reservation, even when the check had
   returned (transition refinement 5). The count does not separate wrong results, unknown outcomes, and a D1
   replacement.
 - **Migration work.** The reservation keys move with the count and the deadline as one atomic record. A migrated

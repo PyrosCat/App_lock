@@ -4,6 +4,26 @@ Newest entries on top. Each entry holds the longer detail that would
 otherwise go in the git commit body; commit subjects stay to one line.
 
 
+M7/WP2 (F2 hardening): C2 protocol model in test code, and restart decisions   (2026-12-07)
+-------------------------------------------------------------------------------------------
+The work on a PIN lockout that stays correct during storage failures gains a test-code model of candidate C2. This
+design stores each PIN attempt before its check.
+- The new p3model package simulates storage faults, app restarts, reboots, and clock changes without a device. Its
+  tests run cases DA01 to DA14 of the R-007 test plan, such as crashes, stalled storage, and cancelled attempts.
+- The InvariantChecker class checks each simulated step against the rules of the design. The D3Comparison class
+  compares a run with restarts to a matching run without them. It reports extra PIN checks, returned attempts, and
+  lost lock time. A new section of the P3 decision record sets how the model measures them.
+- The decision record lists one unresolved finding of the model. After a correct PIN, a restart can lose the pending
+  write that clears the attempt count. The next PIN check can then start earlier than without the restart.
+- The lead extended the accepted risk that a restart ends a storage stall (R-007/11). The risk now includes an
+  unfinished startup read of the lockout record. It also includes a storage-compatibility or credential check that
+  could not complete. The test plan adds case R1.5 for a restart after such a check.
+- The adopted designs rule out the fingerprint as proof of the current PIN for a PIN change. They also state that the
+  write that removes an ended lock stops applying once the lockout record proves invalid.
+- A Gradle run passed all 758 JVM unit tests of the prodDebug build variant. The p3model package holds
+  286 of them. The detekt task also reported no findings.
+
+
 M7/WP2 (F2 hardening): adoption of the P3 step 2 designs   (2026-11-17)
 -----------------------------------------------------------------------
 The project lead adopted the step 2 designs for keeping the PIN lockout correct during storage failures. The lead
